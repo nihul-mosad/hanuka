@@ -39,7 +39,7 @@
   .bar { height:10px; background:#e6e9f0; border-radius:6px; overflow:hidden; margin-top:14px; }
   .bar i { display:block; height:100%; width:0; background:var(--cyan); transition:width .3s; }
   .done { text-align:center; }
-  .done .big { font-size:54px; }
+  .done .menorah { display:block; margin:0 auto 4px; max-width:60%; height:auto; }
   .done h2 { color:var(--purple); margin:6px 0; }
   footer { text-align:center; color:#889; font-size:13px; padding-bottom:20px; }
 </style>
@@ -60,7 +60,7 @@
     </form>
   </div>
   <div class="card done" id="doneCard" hidden>
-    <div class="big">🕎</div>
+    <svg class="menorah" viewBox="0 -4 200 170" width="150" aria-label="חנוכיה" role="img"><g stroke="#4e2a8e" stroke-width="5" stroke-linecap="round" fill="#4e2a8e"><line x1="100" y1="62" x2="80" y2="40"/><line x1="100" y1="62" x2="120" y2="40"/><line x1="100" y1="84" x2="60" y2="40"/><line x1="100" y1="84" x2="140" y2="40"/><line x1="100" y1="106" x2="40" y2="40"/><line x1="100" y1="106" x2="160" y2="40"/><line x1="100" y1="128" x2="20" y2="40"/><line x1="100" y1="128" x2="180" y2="40"/><line x1="100" y1="22" x2="100" y2="154"/><path d="M68 160h64l-10-8h-44z" stroke-linejoin="round"/><rect x="73" y="33" width="14" height="7" rx="2"/><path d="M80 15c4 6 6 10 0 16c-6-6-4-10 0-16z" fill="#f7b900" stroke="none"/><rect x="113" y="33" width="14" height="7" rx="2"/><path d="M120 15c4 6 6 10 0 16c-6-6-4-10 0-16z" fill="#f7b900" stroke="none"/><rect x="53" y="33" width="14" height="7" rx="2"/><path d="M60 15c4 6 6 10 0 16c-6-6-4-10 0-16z" fill="#f7b900" stroke="none"/><rect x="133" y="33" width="14" height="7" rx="2"/><path d="M140 15c4 6 6 10 0 16c-6-6-4-10 0-16z" fill="#f7b900" stroke="none"/><rect x="33" y="33" width="14" height="7" rx="2"/><path d="M40 15c4 6 6 10 0 16c-6-6-4-10 0-16z" fill="#f7b900" stroke="none"/><rect x="153" y="33" width="14" height="7" rx="2"/><path d="M160 15c4 6 6 10 0 16c-6-6-4-10 0-16z" fill="#f7b900" stroke="none"/><rect x="13" y="33" width="14" height="7" rx="2"/><path d="M20 15c4 6 6 10 0 16c-6-6-4-10 0-16z" fill="#f7b900" stroke="none"/><rect x="173" y="33" width="14" height="7" rx="2"/><path d="M180 15c4 6 6 10 0 16c-6-6-4-10 0-16z" fill="#f7b900" stroke="none"/><rect x="93" y="15" width="14" height="7" rx="2"/><path d="M100 -3c4 6 6 10 0 16c-6-6-4-10 0-16z" fill="#f7b900" stroke="none"/></g></svg>
     <h2>תודה רבה!</h2>
     <p id="doneMsg"></p>
     <button class="btn sec" id="moreSame">עוד תמונה של <span id="sameName"></span></button>
