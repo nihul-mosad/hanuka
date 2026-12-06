@@ -38,6 +38,16 @@
   #lb img { max-width:100%; max-height:calc(100vh - 140px); border-radius:8px; background:#333; min-width:120px; min-height:120px; }
   #lb .t { color:#fff; font-size:20px; font-weight:700; text-align:center; }
   #lb .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .group h2 { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .group h2 button { font-size:13px; padding:6px 10px; }
+  .ph .orig { display:block; color:#b07a00; font-size:12px; }
+  #dlg { position:fixed; inset:0; background:rgba(20,15,40,.6); display:flex; align-items:center; justify-content:center; z-index:10; padding:14px; }
+  #dlg[hidden] { display:none; }
+  #dlg .card { width:100%; max-width:400px; display:flex; flex-direction:column; gap:12px; }
+  #dlg h3 { margin:0; color:var(--purple); }
+  #dlg input { font-size:17px; padding:10px; border:2px solid #d5dbe6; border-radius:10px; font-family:inherit; }
+  #dlg .row { display:flex; gap:10px; }
+  #dlg .row button { flex:1; }
 </style>
 </head>
 <body>
@@ -48,12 +58,20 @@
   <img id="lbImg" alt="">
   <div class="row">
     <button class="g" id="lbPrev">→ הקודמת</button>
+    <button id="lbName">שיוך לשם</button>
     <button class="y" id="lbDown">הורדה</button>
     <button class="r" id="lbDel">מחיקה</button>
     <button class="p" id="lbClose">סגירה</button>
     <button class="g" id="lbNext">הבאה ←</button>
   </div>
 </div>
+<div id="dlg" hidden><form class="card" id="dlgF">
+  <h3 id="dlgT"></h3>
+  <div class="muted" id="dlgD"></div>
+  <input id="dlgIn" list="names" maxlength="60" required autocomplete="off" placeholder="בחרו שם קיים או כתבו שם">
+  <datalist id="names"></datalist>
+  <div class="row"><button class="y">שמירה</button><button type="button" class="g" id="dlgNo">ביטול</button></div>
+</form></div>
 <script>
 /* דף המנהל של מבצע חנוכה. נכנסים עם המשתמש של תקציב המוסד (פרויקט nihul-budget).
    רק מנהל ראשי (role == 'owner' ב-admins) רואה ומוחק תמונות — נאכף בחוקי האבטחה. */
@@ -84,33 +102,36 @@ async function load() {
   const out = []; let tok = '';
   do {
     const j = await fsReq('GET', 'hanuka', '?pageSize=200' + (tok ? '&pageToken=' + encodeURIComponent(tok) : ''));
-    ((j && j.documents) || []).forEach(d => { const f = d.fields || {}; out.push({ id: d.name.split('/').pop(), name: sv(f.name), cls: sv(f.cls), th: sv(f.th), t: sv(f.t) }); });
+    ((j && j.documents) || []).forEach(d => { const f = d.fields || {}; out.push({ id: d.name.split('/').pop(), name: sv(f.name), kid: sv(f.kid), cls: sv(f.cls), th: sv(f.th), t: sv(f.t) }); });
     tok = j && j.nextPageToken;
   } while (tok);
   out.sort((a, b) => b.t.localeCompare(a.t));
   S.items = out; render();
 }
+// השם הקובע: שם ששויך במנהל (kid), ואם אין — מה שההורה כתב
+const nm = it => it.kid || it.name;
 const when = t => t ? new Date(t).toLocaleString('he-IL', { day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit' }) : '';
 function card(it, i) {
-  return `<div class="ph" data-i="${i}"><img loading="lazy" src="${esc(it.th)}" alt=""><div class="cap"><b>${esc(it.name)}</b><small>${esc(it.cls ? it.cls + ' · ' : '')}${when(it.t)}</small></div></div>`;
+  return `<div class="ph" data-i="${i}"><img loading="lazy" src="${esc(it.th)}" alt=""><div class="cap"><b>${esc(nm(it))}</b>${it.kid && it.kid !== it.name ? `<span class="orig">נכתב: ${esc(it.name)}</span>` : ''}<small>${esc(it.cls ? it.cls + ' · ' : '')}${when(it.t)}</small></div></div>`;
 }
 function render() {
   const q = S.q.trim();
-  S.view = S.items.filter(it => !q || it.name.includes(q) || it.cls.includes(q));
-  if (S.group) S.view.sort((a, b) => a.name.localeCompare(b.name, 'he') || b.t.localeCompare(a.t));
-  const kids = new Set(S.items.map(it => it.name)).size;
+  S.view = S.items.filter(it => !q || nm(it).includes(q) || it.name.includes(q) || it.cls.includes(q));
+  if (S.group) S.view.sort((a, b) => nm(a).localeCompare(nm(b), 'he') || b.t.localeCompare(a.t));
+  const kids = new Set(S.items.map(nm)).size;
   let body;
   if (!S.items.length) body = '<div class="card muted">עוד לא התקבלו תמונות. שלחו להורים את הקישור.</div>';
   else if (!S.view.length) body = '<div class="card muted">לא נמצא.</div>';
   else if (S.group) {
-    const g = {}; S.view.forEach((it, i) => (g[it.name] = g[it.name] || []).push(card(it, i)));
-    body = Object.keys(g).map(n => `<div class="group"><h2>${esc(n)} (${g[n].length})</h2><div class="grid">${g[n].join('')}</div></div>`).join('');
+    const g = {}; S.view.forEach((it, i) => (g[nm(it)] = g[nm(it)] || []).push(card(it, i)));
+    body = Object.keys(g).map(n => `<div class="group"><h2>${esc(n)} (${g[n].length}) <button class="g" data-merge="${esc(n)}">שיוך כולן לשם אחר</button></h2><div class="grid">${g[n].join('')}</div></div>`).join('');
   } else body = `<div class="grid">${S.view.map(card).join('')}</div>`;
   $('#app').innerHTML = `<div class="tools">
       <input id="q" type="search" placeholder="חיפוש לפי שם או כיתה" value="${esc(S.q)}">
       <button class="g" id="grp">${S.group ? 'לפי זמן' : 'לפי ילד'}</button>
       <button id="refresh">רענון</button>
       <button class="y" id="all">הורדת ${q ? 'המוצגות' : 'הכל'}</button>
+      <button class="y" id="exp">ייצוא שמות</button>
       <button class="p" id="link">העתקת הקישור להורים</button>
       <button class="g" id="out">יציאה</button>
     </div>
@@ -123,12 +144,12 @@ async function fullImg(id) {
   const d = await fsReq('GET', 'hanukaImg/' + id);
   return (S.full[id] = d ? sv(d.fields.img) : '');
 }
-const fname = (it, n) => (it.name + (n ? '-' + n : '') + '.jpg').replace(/[\\/:*?"<>|]/g, '');
+const fname = (it, n) => (nm(it) + (n ? '-' + n : '') + '.jpg').replace(/[\\/:*?"<>|]/g, '');
 function download(url, name) { const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); }
 
 async function open(i) {
   S.cur = i; const it = S.view[i]; if (!it) return;
-  $('#lb').hidden = false; $('#lbT').textContent = it.name + (it.cls ? ' · ' + it.cls : '') + ' · ' + when(it.t);
+  $('#lb').hidden = false; $('#lbT').textContent = nm(it) + (it.kid && it.kid !== it.name ? ' (נכתב: ' + it.name + ')' : '') + (it.cls ? ' · ' + it.cls : '') + ' · ' + when(it.t);
   $('#lbImg').src = it.th;
   try { const u = await fullImg(it.id); if (S.cur === i && u) $('#lbImg').src = u; } catch (e) { alert('טעינת התמונה נכשלה: ' + e.message); }
 }
@@ -139,7 +160,7 @@ $('#lbPrev').onclick = () => { if (S.cur > 0) open(S.cur - 1); };
 document.addEventListener('keydown', e => { if ($('#lb').hidden) return; if (e.key === 'Escape') closeLb(); if (e.key === 'ArrowLeft') $('#lbNext').click(); if (e.key === 'ArrowRight') $('#lbPrev').click(); });
 $('#lbDown').onclick = async () => { const it = S.view[S.cur]; try { download(await fullImg(it.id), fname(it)); } catch (e) { alert(e.message); } };
 $('#lbDel').onclick = async () => {
-  const it = S.view[S.cur]; if (!confirm('למחוק את התמונה של ' + it.name + '? אי אפשר לשחזר.')) return;
+  const it = S.view[S.cur]; if (!confirm('למחוק את התמונה של ' + nm(it) + '? אי אפשר לשחזר.')) return;
   try {
     const t = await firebase.auth().currentUser.getIdToken();
     const r = await fetch('https://firestore.googleapis.com/v1/' + DOCS.replace(/\/$/, '') + ':commit', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
@@ -149,10 +170,57 @@ $('#lbDel').onclick = async () => {
   } catch (e) { alert(e.message); }
 };
 
+/* ---------- שיוך לשם ---------- */
+function askName(title, desc, def) {
+  return new Promise(res => {
+    $('#names').innerHTML = [...new Set(S.items.map(nm))].sort((a, b) => a.localeCompare(b, 'he')).map(n => `<option value="${esc(n)}">`).join('');
+    $('#dlgT').textContent = title; $('#dlgD').textContent = desc || ''; $('#dlgIn').value = def || '';
+    $('#dlg').hidden = false; $('#dlgIn').focus(); $('#dlgIn').select();
+    const done = v => { $('#dlg').hidden = true; $('#dlgF').onsubmit = null; $('#dlgNo').onclick = null; res(v); };
+    $('#dlgF').onsubmit = ev => { ev.preventDefault(); done($('#dlgIn').value.trim().replace(/\s+/g, ' ')); };
+    $('#dlgNo').onclick = () => done(null);
+  });
+}
+// שומר לכל תמונה את השם המשויך. שם זהה למה שההורה כתב = ביטול השיוך.
+async function assign(list, name) {
+  const t = await firebase.auth().currentUser.getIdToken();
+  for (let i = 0; i < list.length; i += 400) {
+    const part = list.slice(i, i + 400);
+    const r = await fetch('https://firestore.googleapis.com/v1/' + DOCS.replace(/\/$/, '') + ':commit', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ writes: part.map(it => ({ update: { name: DOCS + 'hanuka/' + it.id, fields: { kid: { stringValue: name === it.name ? '' : name } } },
+        updateMask: { fieldPaths: ['kid'] }, currentDocument: { exists: true } })) }) });
+    if (!r.ok) throw new Error('השמירה נכשלה (' + r.status + ')');
+    part.forEach(it => { it.kid = name === it.name ? '' : name; });
+  }
+}
+$('#lbName').onclick = async () => {
+  const i = S.cur, it = S.view[i];
+  const n = await askName('שיוך התמונה לשם', 'ההורה כתב: ' + it.name, nm(it)); if (!n || n === nm(it)) return;
+  try { await assign([it], n); render(); open(S.view.indexOf(it)); } catch (e) { alert(e.message); }
+};
+function exportNames() {
+  const m = {};
+  S.items.forEach(it => { const k = nm(it), o = m[k] = m[k] || { n: 0, cls: new Set(), w: new Set() }; o.n++; if (it.cls) o.cls.add(it.cls); if (it.name !== k) o.w.add(it.name); });
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const rows = Object.keys(m).sort((a, b) => m[b].n - m[a].n || a.localeCompare(b, 'he'))
+    .map(k => [k, m[k].n, [...m[k].cls].join(', '), [...m[k].w].join(', ')].map(q).join(','));
+  const csv = '\ufeff' + ['שם הילד', 'מספר תמונות', 'כיתה', 'שמות אחרים שנכתבו'].map(q).join(',') + '\r\n' + rows.join('\r\n');
+  const u = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  download(u, 'מבצע-חנוכה-שמות.csv'); setTimeout(() => URL.revokeObjectURL(u), 5000);
+}
+
 document.addEventListener('click', async e => {
+  const mg = e.target.closest('[data-merge]');
+  if (mg) {
+    const from = mg.dataset.merge, list = S.items.filter(it => nm(it) === from);
+    const n = await askName('שיוך ' + list.length + ' תמונות לשם אחר', 'כל התמונות של "' + from + '" יעברו לשם שתבחרו.', ''); if (!n || n === from) return;
+    try { await assign(list, n); render(); } catch (er) { alert(er.message); }
+    return;
+  }
   const ph = e.target.closest('.ph'); if (ph) { open(+ph.dataset.i); return; }
   const id = e.target.id;
-  if (id === 'grp') { S.group = !S.group; render(); }
+  if (id === 'exp') exportNames();
+  else if (id === 'grp') { S.group = !S.group; render(); }
   else if (id === 'refresh') { try { await load(); } catch (er) { alert(er.message); } }
   else if (id === 'out') firebase.auth().signOut();
   else if (id === 'link') {
