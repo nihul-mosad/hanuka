@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>מבצע חנוכה — בית חינוך חב״ד עפולה</title>
+<style>
+  :root { --cyan:#05b5d6; --purple:#4e2a8e; --yellow:#f7b900; --bg:#f4f8fb; --ink:#26213a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#fff; padding:14px 16px 10px; text-align:center; border-bottom:5px solid var(--cyan); }
+  header img { width:100%; max-width:560px; height:auto; display:block; margin:0 auto; }
+  .band { background:var(--purple); color:#fff; text-align:center; padding:18px 16px 22px; }
+  .band h1 { margin:0; font-size:30px; }
+  .band h1 span { color:var(--yellow); }
+  .band p { margin:8px 0 0; font-size:17px; opacity:.95; }
+  main { max-width:520px; margin:0 auto; padding:18px 14px 40px; }
+  .card { background:#fff; border-radius:16px; padding:20px; box-shadow:0 2px 10px rgba(40,30,80,.08); }
+  label { display:block; font-weight:600; margin:0 0 6px; color:var(--purple); }
+  input[type=text] { width:100%; font-size:18px; padding:12px; border:2px solid #d5dbe6; border-radius:10px; font-family:inherit; }
+  input[type=text]:focus { outline:none; border-color:var(--cyan); }
+  .field { margin-bottom:16px; }
+  .opt { font-weight:400; color:#888; font-size:14px; }
+  .pick { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; border:2px dashed var(--cyan); border-radius:14px;
+          padding:22px 10px; background:#f0fbfe; cursor:pointer; color:var(--purple); font-weight:600; font-size:18px; text-align:center; }
+  .pick small { font-weight:400; color:#667; font-size:14px; }
+  .pick input { display:none; }
+  .thumbs { display:grid; grid-template-columns:repeat(auto-fill,minmax(90px,1fr)); gap:8px; margin-top:12px; }
+  .thumbs div { position:relative; }
+  .thumbs img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:10px; display:block; }
+  .thumbs button { position:absolute; top:4px; left:4px; width:26px; height:26px; border-radius:50%; border:0; background:rgba(0,0,0,.6); color:#fff; font-size:16px; cursor:pointer; line-height:1; }
+  .btn { display:block; width:100%; border:0; border-radius:12px; padding:15px; font-size:20px; font-weight:700; cursor:pointer; font-family:inherit; margin-top:18px; }
+  .pri { background:var(--yellow); color:var(--purple); }
+  .pri:disabled { opacity:.55; cursor:default; }
+  .sec { background:var(--cyan); color:#fff; }
+  .ghost { background:#fff; color:var(--purple); border:2px solid var(--purple); }
+  .err { color:#c0392b; margin-top:10px; font-weight:600; }
+  .bar { height:10px; background:#e6e9f0; border-radius:6px; overflow:hidden; margin-top:14px; }
+  .bar i { display:block; height:100%; width:0; background:var(--cyan); transition:width .3s; }
+  .done { text-align:center; }
+  .done .big { font-size:54px; }
+  .done h2 { color:var(--purple); margin:6px 0; }
+  footer { text-align:center; color:#889; font-size:13px; padding-bottom:20px; }
+</style>
+</head>
+<body>
+<header><img src="logo.webp" alt="בית חינוך חב״ד — ת״ת חב״ד עפולה"></header>
+<div class="band"><h1>מבצע <span>חנוכה</span></h1><p>שלחו לנו תמונה של הילד משתתף במבצע!</p></div>
+<main>
+  <div class="card" id="formCard">
+    <form id="f" autocomplete="off">
+      <div class="field"><label for="name">שם הילד</label><input type="text" id="name" maxlength="60" required placeholder="שם פרטי ושם משפחה"></div>
+      <div class="field"><label for="cls">כיתה <span class="opt">(לא חובה)</span></label><input type="text" id="cls" maxlength="30" placeholder="למשל: כיתה ג׳"></div>
+      <label class="pick" id="pick">📷 בחירת תמונה<small>אפשר לבחור כמה תמונות של אותו ילד</small><input type="file" id="file" accept="image/*" multiple></label>
+      <div class="thumbs" id="thumbs"></div>
+      <button class="btn pri" id="send" disabled>שליחה</button>
+      <div class="bar" id="bar" hidden><i></i></div>
+      <div class="err" id="err"></div>
+    </form>
+  </div>
+  <div class="card done" id="doneCard" hidden>
+    <div class="big">🕎</div>
+    <h2>תודה רבה!</h2>
+    <p id="doneMsg"></p>
+    <button class="btn sec" id="moreSame">עוד תמונה של <span id="sameName"></span></button>
+    <button class="btn ghost" id="other">תמונה של ילד אחר</button>
+  </div>
+</main>
+<footer>ת״ת חב״ד עפולה · התמונות נשלחות רק להנהלת המוסד</footer>
+<script>
+/* מבצע חנוכה — אתר נפרד תחת nihul-mosad.github.io/hanuka/
+   בידוד: אין localStorage, אין Service Worker. הנתונים נשמרים בפרויקט Firebase של התקציב (nihul-budget),
+   באוספים נפרדים hanuka (שם + תמונה קטנה) ו-hanukaImg (התמונה המלאה). הורים יכולים רק להוסיף, לא לקרוא. */
+const PROJECT = 'nihul-budget';
+const DOCS = 'projects/' + PROJECT + '/databases/(default)/documents/';
+const $ = s => document.querySelector(s);
+let files = [];
+
+function randId() { return Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); }
+
+function loadImg(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { res(im); };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('לא הצלחתי לפתוח את התמונה. נסו תמונה אחרת.')); };
+    im.src = url;
+  });
+}
+// הקטנה ל-JPEG עד שהגודל (base64) מתחת לגבול
+function shrink(im, maxSide, limit, q) {
+  let w = im.naturalWidth, h = im.naturalHeight, s = Math.min(1, maxSide / Math.max(w, h));
+  for (let i = 0; i < 8; i++) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    const d = c.toDataURL('image/jpeg', q);
+    if (d.length < limit) return d;
+    if (q > 0.55) q -= 0.12; else s *= 0.8;
+  }
+  throw new Error('התמונה גדולה מדי.');
+}
+
+function renderThumbs() {
+  const box = $('#thumbs'); box.innerHTML = '';
+  files.forEach((f, i) => {
+    const d = document.createElement('div'), im = document.createElement('img'), b = document.createElement('button');
+    im.src = f.url; im.alt = ''; b.type = 'button'; b.textContent = '×'; b.title = 'הסרה';
+    b.onclick = () => { URL.revokeObjectURL(f.url); files.splice(i, 1); renderThumbs(); };
+    d.append(im, b); box.append(d);
+  });
+  $('#send').disabled = !files.length;
+  $('#send').textContent = files.length > 1 ? 'שליחת ' + files.length + ' תמונות' : 'שליחה';
+}
+$('#file').addEventListener('change', e => {
+  for (const f of e.target.files) if (/^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name)) files.push({ file: f, url: URL.createObjectURL(f) });
+  e.target.value = ''; $('#err').textContent = ''; renderThumbs();
+});
+
+async function sendOne(file, name, cls) {
+  const im = await loadImg(file);
+  const img = shrink(im, 1400, 900000, 0.85);
+  const th = shrink(im, 360, 55000, 0.72);
+  URL.revokeObjectURL(im.src);
+  const id = randId();
+  const meta = { name: { stringValue: name }, th: { stringValue: th } };
+  if (cls) meta.cls = { stringValue: cls };
+  const r = await fetch('https://firestore.googleapis.com/v1/' + DOCS.replace(/\/$/, '') + ':commit', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes: [
+      { update: { name: DOCS + 'hanukaImg/' + id, fields: { img: { stringValue: img } } }, currentDocument: { exists: false } },
+      { update: { name: DOCS + 'hanuka/' + id, fields: meta }, currentDocument: { exists: false },
+        updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }] }
+    ] })
+  });
+  if (!r.ok) throw new Error('השליחה נכשלה (' + r.status + '). בדקו את החיבור לאינטרנט ונסו שוב.');
+}
+
+$('#f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('#name').value.trim().replace(/\s+/g, ' '), cls = $('#cls').value.trim();
+  if (!name) { $('#err').textContent = 'צריך לכתוב את שם הילד.'; return; }
+  if (!files.length) { $('#err').textContent = 'צריך לבחור תמונה.'; return; }
+  $('#err').textContent = ''; $('#send').disabled = true; $('#bar').hidden = false;
+  const bar = $('#bar i'); let ok = 0;
+  try {
+    for (let i = 0; i < files.length; i++) {
+      $('#send').textContent = 'שולח ' + (i + 1) + ' מתוך ' + files.length + '…';
+      bar.style.width = Math.round((i + 0.3) / files.length * 100) + '%';
+      await sendOne(files[i].file, name, cls); ok++;
+      bar.style.width = Math.round((i + 1) / files.length * 100) + '%';
+    }
+    files.forEach(f => URL.revokeObjectURL(f.url)); files = []; renderThumbs();
+    $('#doneMsg').textContent = (ok > 1 ? ok + ' התמונות של ' : 'התמונה של ') + name + (ok > 1 ? ' התקבלו.' : ' התקבלה.');
+    $('#sameName').textContent = name;
+    $('#formCard').hidden = true; $('#doneCard').hidden = false; window.scrollTo(0, 0);
+  } catch (er) {
+    files.splice(0, ok); renderThumbs();
+    $('#err').textContent = (ok ? ok + ' תמונות נשלחו. ' : '') + er.message;
+  } finally { $('#bar').hidden = true; bar.style.width = '0'; renderThumbs(); }
+});
+function back(keep) {
+  if (!keep) { $('#name').value = ''; $('#cls').value = ''; }
+  $('#doneCard').hidden = true; $('#formCard').hidden = false;
+  keep ? $('#file').click() : $('#name').focus();
+}
+$('#moreSame').onclick = () => back(true);
+$('#other').onclick = () => back(false);
+</script>
+</body>
+</html>

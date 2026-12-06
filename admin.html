@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>מבצע חנוכה — התמונות שהתקבלו</title>
+<style>
+  :root { --cyan:#05b5d6; --purple:#4e2a8e; --yellow:#f7b900; --bg:#f4f8fb; --ink:#26213a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#fff; padding:10px 16px; display:flex; align-items:center; gap:16px; border-bottom:5px solid var(--cyan); flex-wrap:wrap; }
+  header img { height:56px; width:auto; }
+  header h1 { margin:0; font-size:22px; color:var(--purple); flex:1; }
+  main { max-width:1200px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border-radius:14px; padding:18px; box-shadow:0 2px 10px rgba(40,30,80,.08); }
+  .tools { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px; }
+  .tools input { flex:1; min-width:180px; font-size:16px; padding:10px; border:2px solid #d5dbe6; border-radius:10px; font-family:inherit; }
+  button, .b { border:0; border-radius:10px; padding:10px 14px; font-size:15px; font-weight:600; cursor:pointer; font-family:inherit; background:var(--cyan); color:#fff; text-decoration:none; }
+  button.y { background:var(--yellow); color:var(--purple); }
+  button.p { background:var(--purple); }
+  button.g { background:#fff; color:var(--purple); border:2px solid var(--purple); }
+  button.r { background:#c0392b; }
+  .stats { color:var(--purple); font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:14px; }
+  .ph { background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 1px 6px rgba(40,30,80,.1); cursor:pointer; }
+  .ph img { width:100%; aspect-ratio:1; object-fit:cover; display:block; background:#eee; }
+  .ph .cap { padding:8px 10px; }
+  .ph b { display:block; color:var(--purple); font-size:16px; }
+  .ph small { color:#778; }
+  .group h2 { color:var(--purple); margin:22px 0 10px; font-size:19px; border-bottom:2px solid var(--yellow); padding-bottom:4px; }
+  .muted { color:#778; }
+  .bad { color:#c0392b; font-weight:600; }
+  form.login { display:flex; flex-direction:column; gap:12px; max-width:360px; margin:40px auto; }
+  form.login input { font-size:16px; padding:10px; border:2px solid #d5dbe6; border-radius:10px; font-family:inherit; }
+  #lb { position:fixed; inset:0; background:rgba(20,15,40,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:14px; z-index:9; }
+  #lb[hidden] { display:none; }
+  #lb img { max-width:100%; max-height:calc(100vh - 140px); border-radius:8px; background:#333; min-width:120px; min-height:120px; }
+  #lb .t { color:#fff; font-size:20px; font-weight:700; text-align:center; }
+  #lb .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+</style>
+</head>
+<body>
+<header><img src="logo.webp" alt="ת״ת חב״ד עפולה"><h1>מבצע חנוכה — התמונות שהתקבלו</h1><span id="who" class="muted"></span></header>
+<main id="app"><div class="card">טוען…</div></main>
+<div id="lb" hidden>
+  <div class="t" id="lbT"></div>
+  <img id="lbImg" alt="">
+  <div class="row">
+    <button class="g" id="lbPrev">→ הקודמת</button>
+    <button class="y" id="lbDown">הורדה</button>
+    <button class="r" id="lbDel">מחיקה</button>
+    <button class="p" id="lbClose">סגירה</button>
+    <button class="g" id="lbNext">הבאה ←</button>
+  </div>
+</div>
+<script>
+/* דף המנהל של מבצע חנוכה. נכנסים עם המשתמש של תקציב המוסד (פרויקט nihul-budget).
+   רק מנהל ראשי (role == 'owner' ב-admins) רואה ומוחק תמונות — נאכף בחוקי האבטחה. */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCOi-AbDw-PI8wgdO6VCFwJoRuSbkxka9Y",
+  authDomain: "nihul-budget.firebaseapp.com",
+  projectId: "nihul-budget",
+  appId: "1:77202976821:web:8acd2a961c4024ac98417c"
+};
+const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
+const DOCS = 'projects/' + FIREBASE_CONFIG.projectId + '/databases/(default)/documents/';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const S = { items: [], q: '', group: false, view: [], cur: -1, full: {} };
+
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('לא נטען: ' + src)); document.head.append(s); }); }
+async function fsReq(method, path, query, body) {
+  const t = await firebase.auth().currentUser.getIdToken();
+  const r = await fetch('https://firestore.googleapis.com/v1/' + DOCS + path + (query || ''), { method, headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 404 && method === 'GET') return null;
+  if (!r.ok) { const e = new Error(r.status === 403 ? 'אין הרשאה' : 'שגיאה (' + r.status + ')'); e.status = r.status; throw e; }
+  const x = await r.text(); return x ? JSON.parse(x) : null;
+}
+const sv = f => f ? (f.stringValue != null ? f.stringValue : f.timestampValue || '') : '';
+
+async function load() {
+  $('#app').innerHTML = '<div class="card">טוען תמונות…</div>';
+  const out = []; let tok = '';
+  do {
+    const j = await fsReq('GET', 'hanuka', '?pageSize=200' + (tok ? '&pageToken=' + encodeURIComponent(tok) : ''));
+    ((j && j.documents) || []).forEach(d => { const f = d.fields || {}; out.push({ id: d.name.split('/').pop(), name: sv(f.name), cls: sv(f.cls), th: sv(f.th), t: sv(f.t) }); });
+    tok = j && j.nextPageToken;
+  } while (tok);
+  out.sort((a, b) => b.t.localeCompare(a.t));
+  S.items = out; render();
+}
+const when = t => t ? new Date(t).toLocaleString('he-IL', { day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit' }) : '';
+function card(it, i) {
+  return `<div class="ph" data-i="${i}"><img loading="lazy" src="${esc(it.th)}" alt=""><div class="cap"><b>${esc(it.name)}</b><small>${esc(it.cls ? it.cls + ' · ' : '')}${when(it.t)}</small></div></div>`;
+}
+function render() {
+  const q = S.q.trim();
+  S.view = S.items.filter(it => !q || it.name.includes(q) || it.cls.includes(q));
+  if (S.group) S.view.sort((a, b) => a.name.localeCompare(b.name, 'he') || b.t.localeCompare(a.t));
+  const kids = new Set(S.items.map(it => it.name)).size;
+  let body;
+  if (!S.items.length) body = '<div class="card muted">עוד לא התקבלו תמונות. שלחו להורים את הקישור.</div>';
+  else if (!S.view.length) body = '<div class="card muted">לא נמצא.</div>';
+  else if (S.group) {
+    const g = {}; S.view.forEach((it, i) => (g[it.name] = g[it.name] || []).push(card(it, i)));
+    body = Object.keys(g).map(n => `<div class="group"><h2>${esc(n)} (${g[n].length})</h2><div class="grid">${g[n].join('')}</div></div>`).join('');
+  } else body = `<div class="grid">${S.view.map(card).join('')}</div>`;
+  $('#app').innerHTML = `<div class="tools">
+      <input id="q" type="search" placeholder="חיפוש לפי שם או כיתה" value="${esc(S.q)}">
+      <button class="g" id="grp">${S.group ? 'לפי זמן' : 'לפי ילד'}</button>
+      <button id="refresh">רענון</button>
+      <button class="y" id="all">הורדת ${q ? 'המוצגות' : 'הכל'}</button>
+      <button class="p" id="link">העתקת הקישור להורים</button>
+      <button class="g" id="out">יציאה</button>
+    </div>
+    <p class="stats">${S.items.length} תמונות · ${kids} ילדים</p>${body}`;
+  const qi = $('#q'); qi.oninput = () => { S.q = qi.value; const p = qi.selectionStart; render(); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); };
+}
+
+async function fullImg(id) {
+  if (S.full[id]) return S.full[id];
+  const d = await fsReq('GET', 'hanukaImg/' + id);
+  return (S.full[id] = d ? sv(d.fields.img) : '');
+}
+const fname = (it, n) => (it.name + (n ? '-' + n : '') + '.jpg').replace(/[\\/:*?"<>|]/g, '');
+function download(url, name) { const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); }
+
+async function open(i) {
+  S.cur = i; const it = S.view[i]; if (!it) return;
+  $('#lb').hidden = false; $('#lbT').textContent = it.name + (it.cls ? ' · ' + it.cls : '') + ' · ' + when(it.t);
+  $('#lbImg').src = it.th;
+  try { const u = await fullImg(it.id); if (S.cur === i && u) $('#lbImg').src = u; } catch (e) { alert('טעינת התמונה נכשלה: ' + e.message); }
+}
+function closeLb() { $('#lb').hidden = true; S.cur = -1; }
+$('#lbClose').onclick = closeLb;
+$('#lbNext').onclick = () => { if (S.cur < S.view.length - 1) open(S.cur + 1); };
+$('#lbPrev').onclick = () => { if (S.cur > 0) open(S.cur - 1); };
+document.addEventListener('keydown', e => { if ($('#lb').hidden) return; if (e.key === 'Escape') closeLb(); if (e.key === 'ArrowLeft') $('#lbNext').click(); if (e.key === 'ArrowRight') $('#lbPrev').click(); });
+$('#lbDown').onclick = async () => { const it = S.view[S.cur]; try { download(await fullImg(it.id), fname(it)); } catch (e) { alert(e.message); } };
+$('#lbDel').onclick = async () => {
+  const it = S.view[S.cur]; if (!confirm('למחוק את התמונה של ' + it.name + '? אי אפשר לשחזר.')) return;
+  try {
+    const t = await firebase.auth().currentUser.getIdToken();
+    const r = await fetch('https://firestore.googleapis.com/v1/' + DOCS.replace(/\/$/, '') + ':commit', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ writes: [{ delete: DOCS + 'hanuka/' + it.id }, { delete: DOCS + 'hanukaImg/' + it.id }] }) });
+    if (!r.ok) throw new Error('המחיקה נכשלה (' + r.status + ')');
+    S.items = S.items.filter(x => x.id !== it.id); delete S.full[it.id]; closeLb(); render();
+  } catch (e) { alert(e.message); }
+};
+
+document.addEventListener('click', async e => {
+  const ph = e.target.closest('.ph'); if (ph) { open(+ph.dataset.i); return; }
+  const id = e.target.id;
+  if (id === 'grp') { S.group = !S.group; render(); }
+  else if (id === 'refresh') { try { await load(); } catch (er) { alert(er.message); } }
+  else if (id === 'out') firebase.auth().signOut();
+  else if (id === 'link') {
+    const u = location.href.replace(/admin\.html.*$/, '');
+    try { await navigator.clipboard.writeText(u); alert('הקישור הועתק:\n' + u); } catch (er) { prompt('העתיקו את הקישור:', u); }
+  } else if (id === 'all') {
+    const list = S.view.slice(); if (!list.length) return;
+    if (!confirm('להוריד ' + list.length + ' תמונות? הדפדפן עשוי לשאול פעם אחת אם לאשר הורדת כמה קבצים.')) return;
+    const b = e.target, cnt = {};
+    for (let i = 0; i < list.length; i++) {
+      b.textContent = 'מוריד ' + (i + 1) + '/' + list.length + '…'; b.disabled = true;
+      const it = list[i]; cnt[it.name] = (cnt[it.name] || 0) + 1;
+      try { download(await fullImg(it.id), fname(it, cnt[it.name])); } catch (er) { alert('נכשל: ' + it.name + ' — ' + er.message); break; }
+      await new Promise(r => setTimeout(r, 350));
+    }
+    render();
+  }
+});
+
+function vLogin(msg) {
+  $('#who').textContent = '';
+  $('#app').innerHTML = `<div class="card"><form class="login" id="loginF"><h2 style="margin:0;color:var(--purple)">כניסת מנהל</h2>
+    <div class="muted">אותו משתמש וסיסמה כמו בתקציב המוסד.</div>
+    <input name="email" type="email" required placeholder="דוא״ל" autocomplete="username">
+    <input name="pass" type="password" required placeholder="סיסמה" autocomplete="current-password">
+    <button class="y">כניסה</button><div class="bad" id="loginErr">${esc(msg || '')}</div></form></div>`;
+  $('#loginF').onsubmit = async ev => {
+    ev.preventDefault(); const f = ev.target;
+    try { await firebase.auth().signInWithEmailAndPassword(f.email.value.trim(), f.pass.value); }
+    catch (er) { $('#loginErr').textContent = 'הכניסה נכשלה. בדקו את הדוא״ל והסיסמה.'; }
+  };
+}
+async function start() {
+  try { await loadScript(FB + 'firebase-app-compat.js'); await loadScript(FB + 'firebase-auth-compat.js'); }
+  catch (e) { $('#app').innerHTML = `<div class="card bad">${esc(e.message)}</div>`; return; }
+  firebase.initializeApp(FIREBASE_CONFIG);
+  firebase.auth().onAuthStateChanged(async u => {
+    if (!u) { vLogin(); return; }
+    $('#who').textContent = u.email;
+    try { await load(); }
+    catch (e) {
+      $('#app').innerHTML = `<div class="card"><p class="bad">${e.status === 403 ? 'למשתמש הזה אין הרשאה לראות את התמונות (רק מנהל ראשי).' : esc(e.message)}</p><button class="g" id="out">יציאה</button></div>`;
+    }
+  });
+}
+start();
+</script>
+</body>
+</html>
